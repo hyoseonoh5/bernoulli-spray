@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>빨대 분무기 시뮬레이션 - 베르누이 원리</title>
+<style>
+  :root{
+    --ink:#1c2b30;
+    --paper:#f4f7f5;
+    --tube:#cfd8d4;
+    --water:#3a8fb7;
+    --water-dark:#1f5f80;
+    --accent:#ff7a45;
+    --accent-soft:#ffe2d1;
+    --lowP:#ff5252;
+    --highP:#2e86de;
+    --line:#1c2b30;
+    --mono: 'Courier New', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family: 'Trebuchet MS', 'Apple SD Gothic Neo', sans-serif;
+    overflow-x:hidden;
+  }
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:18px 18px 60px;
+  }
+  header{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    border-bottom:3px solid var(--ink);
+    padding-bottom:14px;
+    margin-bottom:18px;
+  }
+  .eyebrow{
+    font-family: var(--mono);
+    font-size:12px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--water-dark);
+  }
+  h1{
+    margin:0;
+    font-size:26px;
+    font-weight:800;
+  }
+  .sub{
+    font-size:14px;
+    color:#445;
+    margin-top:2px;
+  }
+  nav.tabs{
+    display:flex;
+    gap:8px;
+    margin-bottom:18px;
+  }
+  .tab-btn{
+    flex:1;
+    padding:12px 10px;
+    border:2px solid var(--ink);
+    background:#fff;
+    border-radius:10px;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    color:var(--ink);
+    transition:all .15s ease;
+    text-align:left;
+    line-height:1.3;
+  }
+  .tab-btn .num{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--accent);
+    display:block;
+    margin-bottom:2px;
+  }
+  .tab-btn.active{
+    background:var(--ink);
+    color:#fff;
+  }
+  .tab-btn.active .num{color:var(--accent-soft);}
+
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  .stage{
+    background:#fff;
+    border:2px solid var(--ink);
+    border-radius:14px;
+    padding:14px;
+    position:relative;
+  }
+  canvas{
+    width:100%;
+    display:block;
+    border-radius:8px;
+    background:linear-gradient(180deg,#eef5f3 0%, #e3edea 100%);
+  }
+  .controls{
+    margin-top:14px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+    align-items:center;
+  }
+  .blow-btn{
+    flex:1;
+    min-width:120px;
+    padding:8px 12px;
+    background:var(--accent);
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    font-size:12.5px;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow:0 3px 0 #c4501c;
+    user-select:none;
+    touch-action:none;
+    transition:transform .05s ease;
+  }
+  .blow-btn:active, .blow-btn.pressed{
+    transform:translateY(3px);
+    box-shadow:0 0 0 #c4501c;
+  }
+  .slider-box{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    color:#445;
+  }
+  input[type=range]{
+    width:130px;
+    accent-color: var(--accent);
+  }
+  .readout{
+    font-family:var(--mono);
+    font-size:16px;
+    font-weight:600;
+    background:var(--ink);
+    color:#fff;
+    padding:14px 16px;
+    border-radius:10px;
+    margin-top:10px;
+    line-height:1.6;
+  }
+  .readout b{color:var(--accent-soft); font-size:1.1em;}
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    font-size:12px;
+    margin-top:10px;
+    color:#445;
+  }
+  .legend span{display:flex;align-items:center;gap:6px;}
+  .swatch{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid var(--ink);}
+  .note{
+    font-size:13px;
+    color:#445;
+    background:#fff;
+    border:1.5px dashed var(--ink);
+    border-radius:10px;
+    padding:12px 14px;
+    margin-top:16px;
+  }
+  .note b{color:var(--water-dark);}
+
+  .stage-grid{
+    display:grid;
+    grid-template-columns: 3fr 1fr;
+    gap:16px;
+    align-items:start;
+  }
+  .step-panel{
+    background:#fff;
+    border:2px solid var(--ink);
+    border-radius:12px;
+    padding:12px;
+    position:sticky;
+    top:14px;
+  }
+  .step-panel-title{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--water-dark);
+    margin-bottom:10px;
+  }
+  @media (max-width:760px){
+    .stage-grid{ grid-template-columns: 1fr; }
+    .step-panel{ position:static; }
+  }
+
+  .step-list{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .step-line{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:10px 12px;
+    border-radius:10px;
+    border:2px solid #e2e8e6;
+    background:#f8faf9;
+    opacity:0.45;
+    transform:translateX(-6px);
+    transition: all .35s ease;
+  }
+  .step-line.active{
+    opacity:1;
+    transform:translateX(0) scale(1.02);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 4px 14px rgba(255,122,69,0.25);
+  }
+  .step-line.done{
+    opacity:0.85;
+    border-color:#bcd9e8;
+    background:#eef6fa;
+  }
+  .step-num{
+    flex:none;
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:var(--ink);
+    color:#fff;
+    font-family:var(--mono);
+    font-weight:800;
+    font-size:14px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .step-line.active .step-num{ background: var(--accent); }
+  .step-line.done .step-num{ background: var(--water-dark); }
+  .step-text{
+    font-size:14px;
+    font-weight:700;
+    color:var(--ink);
+    line-height:1.4;
+  }
+  .step-line.active .step-text{ color:#9c3d10; }
+  @media (max-width:600px){
+    .step-text{ font-size:13px; }
+    .step-num{ width:24px; height:24px; font-size:12px; }
+    .readout{ font-size:14px; }
+  }
+  .eq{
+    font-family:var(--mono);
+    font-size:13px;
+    background:#fff;
+    border:2px solid var(--ink);
+    border-radius:10px;
+    padding:10px 12px;
+    margin-top:12px;
+    display:inline-block;
+  }
+  footer{
+    margin-top:24px;
+    font-size:11px;
+    color:#789;
+    text-align:center;
+  }
+  @media (max-width:600px){
+    h1{font-size:21px;}
+    .tab-btn{font-size:12.5px; padding:10px 8px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Fluid Dynamics Lab · 1학년 과학</span>
+    <h1>🥤 빨대 분무기 시뮬레이션</h1>
+    <div class="sub">굵은 빨대에 바람을 불면, 얇은 빨대를 타고 물이 저절로 솟아오릅니다 — 베르누이 원리</div>
+  </header>
+
+  <!-- SCREEN 1 -->
+  <section class="panel active" id="t1">
+    <div class="stage-grid">
+      <div class="stage">
+        <canvas id="canvas1" width="980" height="460"></canvas>
+        <div class="controls">
+          <button class="blow-btn" id="blowBtn">💨 버튼을 누르고 있으면 바람이 붑니다</button>
+          <div class="slider-box">
+            세기
+            <input type="range" id="strength1" min="20" max="100" value="65">
+          </div>
+        </div>
+        <div class="readout" id="readout1">버튼을 눌러 바람을 불어보세요.</div>
+      </div>
+
+      <div class="step-panel">
+        <div class="step-panel-title">진행 순서</div>
+        <div class="step-list" id="stepList">
+          <div class="step-line" id="step1" data-step="1">
+            <span class="step-num">1</span>
+            <span class="step-text">굵은 빨대 내 바람이 불면 굵은 빨대 내부의 압력이 낮아짐</span>
+          </div>
+          <div class="step-line" id="step2" data-step="2">
+            <span class="step-num">2</span>
+            <span class="step-text">압력이 낮은 쪽으로 물이 저절로 올라옴</span>
+          </div>
+          <div class="step-line" id="step3" data-step="3">
+            <span class="step-num">3</span>
+            <span class="step-text">올라온 물이 바람과 함께 밖으로 빠져나감</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="note">
+      💡 <b>핵심 원리</b> — 굵은 빨대 속으로 빠르게 바람을 불면 그 부분의 압력이 <b>대기압보다 낮아집니다</b>(베르누이 원리).
+      반면 물컵 속 물 표면은 그대로 대기압을 받고 있으므로, <b>물컵의 압력 &gt; 굵은 빨대 속 압력</b>이 되어
+      그 압력 차이가 물을 얇은 빨대 위로 밀어 올립니다. 위로 올라온 물은 빠른 바람에 의해 잘게 부서져 분무됩니다.
+    </div>
+  </section>
+
+  <footer>베르누이 원리 학습용 시뮬레이션 · 빨대 분무기(아토마이저) 모델</footer>
+</div>
+
+<script>
+// ---------- 공통 유틸 ----------
+function $(id){return document.getElementById(id);}
+const tabs = document.querySelectorAll('.tab-btn');
+const panels = document.querySelectorAll('.panel');
+tabs.forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    tabs.forEach(b=>b.classList.remove('active'));
+    panels.forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    $(btn.dataset.tab).classList.add('active');
+  });
+});
+
+function setupBlowButton(btn){
+  let active = false;
+  const start = e=>{ e.preventDefault(); active=true; btn.classList.add('pressed'); };
+  const end = e=>{ active=false; btn.classList.remove('pressed'); };
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('touchstart', start, {passive:false});
+  window.addEventListener('mouseup', end);
+  window.addEventListener('touchend', end);
+  return ()=>active;
+}
+
+// =====================================================================
+// SCREEN 1 : 분무 애니메이션 (사진처럼 컵 + 굵은 빨대 + 얇은 빨대)
+// =====================================================================
+(function(){
+  const cv = $('canvas1');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const isBlowing = setupBlowButton($('blowBtn'));
+  const strengthSlider = $('strength1');
+  const readout = $('readout1');
+  const stepEls = { 1: $('step1'), 2: $('step2'), 3: $('step3') };
+  function setStep(n, state){ // state: 'active' | 'done' | ''
+    const el = stepEls[n];
+    el.classList.remove('active','done');
+    if(state) el.classList.add(state);
+  }
+
+  // 기하: 컵
+  const cup = { x: 330, y: 260, w: 230, h: 190 };
+  const waterLevelBase = cup.y + 60;
+
+  // 굵은 빨대 (가로) - 오른쪽은 사람이 부는 쪽(화면 밖), 왼쪽은 물이 나오는 열린 구멍
+  const thickTube = { x1: 940, y1: 150, x2: 110, y2: 150, r: 16 };
+  // 얇은 빨대 (약간 기울어진 채로 굵은 빨대를 관통해서 물 속으로)
+  const thinTube = { xTop: 458, xBottom: 488, yTop: 150 - 6, yBottom: cup.y + 150 };
+
+  let waterRise = 0;       // 0~1 얇은 빨대 속 물 차오름 정도
+  let waterFlow = 0;       // 0~1 굵은 빨대 속을 수평으로 흘러가는 물의 진행도
+  let spray = [];          // 분무 입자
+  let mistParticles = [];  // 바람 입자(굵은 빨대 속)
+  let level = 0;           // 풍속 0~1 (부드럽게 보간)
+  let frame = 0;           // 흐름 애니메이션용 프레임 카운터
+
+  function spawnSpray(power){
+    // 빨대 왼쪽 끝(열린 구멍)에서 수평으로 물이 뿜어져 나옴
+    const originX = thickTube.x2 + thickTube.r*0.4;
+    const originY = thickTube.y1;
+    for(let i=0;i<2+power*4;i++){
+      const speed = 3 + power*7*Math.random();
+      spray.push({
+        x: originX,
+        y: originY + (Math.random()-0.5)*6,
+        vx: -speed,                              // 왼쪽으로 수평 분사
+        vy: (Math.random()-0.5)*1.6,             // 약간의 퍼짐만
+        life: 50+Math.random()*25,
+        r: 1.4+Math.random()*1.8
+      });
+    }
+  }
+
+  function spawnWindParticles(power){
+    // (전체 길이로 흐르는 바람 줄무늬가 drawThickTube에서 그려지므로 사용 안 함)
+  }
+
+  function drawCup(){
+    // 물
+    const waterTopY = waterLevelBase;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cup.x+10, waterTopY);
+    ctx.lineTo(cup.x+cup.w-10, waterTopY);
+    ctx.lineTo(cup.x+cup.w-4, cup.y+cup.h-14);
+    ctx.quadraticCurveTo(cup.x+cup.w/2, cup.y+cup.h+6, cup.x+4, cup.y+cup.h-14);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(58,143,183,0.55)';
+    ctx.fill();
+    ctx.restore();
+
+    // 유리컵 외곽
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#9fb0ad';
+    ctx.beginPath();
+    ctx.moveTo(cup.x, cup.y);
+    ctx.lineTo(cup.x-6, cup.y+cup.h-10);
+    ctx.quadraticCurveTo(cup.x+cup.w/2, cup.y+cup.h+18, cup.x+cup.w+6, cup.y+cup.h-10);
+    ctx.lineTo(cup.x+cup.w, cup.y);
+    ctx.stroke();
+    // 컵 입구 타원
+    ctx.beginPath();
+    ctx.ellipse(cup.x+cup.w/2, cup.y, cup.w/2, 14, 0, 0, Math.PI*2);
+    ctx.strokeStyle = '#8aa19d';
+    ctx.stroke();
+    // 유리 하이라이트
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(cup.x+22, cup.y+20);
+    ctx.lineTo(cup.x+14, cup.y+cup.h-30);
+    ctx.lineWidth=8;
+    ctx.strokeStyle='#fff';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawThickTube(power, flow){
+    const t = thickTube;
+
+    // --- 튜브 본체 (반투명 - 속이 들여다보이도록) ---
+    ctx.save();
+    ctx.lineCap='round';
+    ctx.globalAlpha = 0.42;
+    ctx.lineWidth = t.r*2;
+    ctx.strokeStyle = power>0.05 ? '#ffd76b' : '#ffe48a';
+    ctx.beginPath();
+    ctx.moveTo(t.x1,t.y1); ctx.lineTo(t.x2,t.y2);
+    ctx.stroke();
+    ctx.restore();
+
+    // --- 굵은 빨대 속을 수평으로 흘러가는 파란 물 (왼쪽 끝 구멍까지) ---
+    if(flow>0.01){
+      const junX = (thinTube.xTop+thinTube.xBottom)/2;
+      const flowEndX = junX - (junX - t.x2) * flow; // 진행도에 따라 점점 왼쪽 끝까지
+      ctx.save();
+      ctx.globalAlpha = 0.8;
+      ctx.lineCap='round';
+      ctx.lineWidth = t.r*1.3;
+      ctx.strokeStyle = '#3a8fb7';
+      ctx.beginPath();
+      ctx.moveTo(junX, t.y1);
+      ctx.lineTo(flowEndX, t.y1);
+      ctx.stroke();
+      // 물살 반짝임
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = t.r*1.3*0.4;
+      ctx.strokeStyle = '#bfe6f5';
+      ctx.beginPath();
+      ctx.moveTo(junX, t.y1 - t.r*0.25);
+      ctx.lineTo(flowEndX, t.y1 - t.r*0.25);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // --- 바람 줄무늬 (왼쪽 끝까지 끊김 없이, 또렷하게 잘 보이도록) ---
+    if(power>0.02){
+      ctx.save();
+      const baseAlpha = 0.55 + power*0.4;
+      ctx.lineCap='round';
+      const dashLen = 24, gapLen = 14;
+      const speedPx = 5 + power*12;
+      const offset = (frame*speedPx) % (dashLen+gapLen);
+      [-8, 0, 8].forEach(lane=>{
+        // 어두운 외곽선(가독성용)
+        ctx.globalAlpha = baseAlpha*0.5;
+        ctx.strokeStyle = '#2a4046';
+        ctx.lineWidth = 4.4;
+        ctx.setLineDash([dashLen, gapLen]);
+        ctx.lineDashOffset = offset;
+        ctx.beginPath();
+        ctx.moveTo(t.x1, t.y1+lane);
+        ctx.lineTo(t.x2+6, t.y1+lane);
+        ctx.stroke();
+        // 밝은 흰색 줄
+        ctx.globalAlpha = baseAlpha;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // 방향을 보여주는 화살촉(왼쪽으로 진행, 흐름과 함께 이동)
+      const chevSpacing = (dashLen+gapLen)*2.3;
+      [-8, 0, 8].forEach(lane=>{
+        let cx = t.x1 - ((frame*speedPx + lane*9) % chevSpacing);
+        while(cx > t.x2+10){
+          ctx.globalAlpha = baseAlpha;
+          ctx.fillStyle = '#1c2b30';
+          ctx.beginPath();
+          ctx.moveTo(cx, t.y1+lane);
+          ctx.lineTo(cx+9, t.y1+lane-5);
+          ctx.lineTo(cx+9, t.y1+lane+5);
+          ctx.closePath();
+          ctx.fill();
+          cx -= chevSpacing;
+        }
+      });
+      ctx.restore();
+    }
+
+    // --- 빨대 위/아래 가장자리 선 (윤곽, 끝까지 또렷하게) ---
+    ctx.save();
+    ctx.lineCap='round';
+    ctx.lineWidth=2;
+    ctx.strokeStyle='#c79a2e';
+    ctx.beginPath(); ctx.moveTo(t.x1,t.y1-t.r); ctx.lineTo(t.x2,t.y2-t.r); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(t.x1,t.y1+t.r); ctx.lineTo(t.x2,t.y2+t.r); ctx.stroke();
+    ctx.restore();
+
+    // --- 빨대 왼쪽 끝의 열린 구멍 (물이 수평으로 나오는 곳) ---
+    ctx.save();
+    const capR = t.r - 2;
+    // 구멍 안쪽(빈 공간, 어둡게) — 물이 차오르면 파란빛이 비침
+    ctx.beginPath();
+    ctx.ellipse(t.x2, t.y1, 5, capR, 0, 0, Math.PI*2);
+    ctx.fillStyle = flow>0.85 ? '#2f7aa6' : '#7a5a18';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(t.x2-1.5, t.y1, 3.4, capR-3, 0, 0, Math.PI*2);
+    ctx.fillStyle = flow>0.85 ? '#1f5f80' : '#3d2c0c';
+    ctx.fill();
+    // 구멍 테두리(갈색 안내선, 확실하게)
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#a9701f';
+    ctx.beginPath();
+    ctx.ellipse(t.x2, t.y1, 5, capR, 0, 0, Math.PI*2);
+    ctx.stroke();
+    // 빨대 끝 입구 테두리(타원형 캡 라인)
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#c79a2e';
+    ctx.beginPath();
+    ctx.ellipse(t.x2+4, t.y1, 4, capR+1, 0, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function thinX(y){
+    const t = thinTube;
+    const frac = (y - t.yTop) / (t.yBottom - t.yTop);
+    return t.xTop + (t.xBottom - t.xTop) * frac;
+  }
+
+  function drawThinTube(){
+    const t = thinTube;
+    ctx.save();
+    ctx.lineCap='round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(t.xTop, t.yTop); ctx.lineTo(t.xBottom, t.yBottom);
+    ctx.stroke();
+    ctx.lineWidth=9;
+    ctx.strokeStyle='rgba(120,140,140,0.5)';
+    ctx.setLineDash([1,0]);
+    ctx.globalAlpha=0.4;
+    ctx.beginPath(); ctx.moveTo(t.xTop-4,t.yTop); ctx.lineTo(t.xBottom-4,t.yBottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(t.xTop+4,t.yTop); ctx.lineTo(t.xBottom+4,t.yBottom); ctx.stroke();
+    ctx.restore();
+
+    // 차오른 물
+    if(waterRise>0.01){
+      const riseTopY = waterLevelBase - (waterLevelBase - (thickTube.y1+thickTube.r)) * waterRise;
+      ctx.save();
+      ctx.lineCap='butt';
+      ctx.lineWidth=7;
+      ctx.strokeStyle = '#1f7fae';
+      ctx.beginPath();
+      ctx.moveTo(thinX(waterLevelBase), waterLevelBase);
+      ctx.lineTo(thinX(riseTopY), riseTopY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawSpray(){
+    spray.forEach(p=>{
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life/90);
+      ctx.fillStyle = '#3a8fb7';
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  function drawWindParticles(){
+    // (전체 길이로 흐르는 바람 줄무늬가 drawThickTube에서 그려지므로 사용 안 함)
+  }
+
+  function step(){
+    ctx.clearRect(0,0,W,H);
+    frame++;
+
+    const power = isBlowing() ? strengthSlider.value/100 : 0;
+    level += (power-level)*0.08;
+
+    // 배경 라벨
+    ctx.save();
+    ctx.font='bold 19px Trebuchet MS';
+    ctx.fillStyle='#3a4a4f';
+    ctx.fillText('굵은 빨대 (바람 통로)', 580, thickTube.y1-34);
+    ctx.fillText('얇은 빨대 (물 통로)', thinTube.xBottom+10, cup.y+34);
+    ctx.font='bold 21px Trebuchet MS';
+    ctx.fillStyle='#c2540f';
+    ctx.fillText('← 물이 나오는 구멍', thickTube.x2+18, thickTube.y1-30);
+    ctx.restore();
+
+    drawCup();
+    drawThinTube();
+    drawThickTube(level, waterFlow);
+    drawWindParticles();
+
+    // 물 차오름 갱신 (얇은 빨대 속)
+    const target = level>0.03 ? Math.min(1, level*1.15) : 0;
+    waterRise += (target-waterRise)*0.06;
+
+    // 물이 얇은 빨대 끝까지 차오르면, 굵은 빨대 속을 수평으로 흘러 왼쪽 끝까지 진행
+    const flowTarget = (level>0.03 && waterRise>0.8) ? 1 : 0;
+    waterFlow += (flowTarget-waterFlow)*0.05;
+
+    // 입자 생성
+    if(level>0.05){
+      spawnWindParticles(level);
+      if(waterFlow>0.92) spawnSpray(level);
+    }
+
+    // 입자 업데이트
+    mistParticles.forEach(p=>{ p.x -= p.speed; p.life--; });
+    mistParticles = mistParticles.filter(p=>p.life>0);
+
+    spray.forEach(p=>{
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.07; // 중력
+      p.life--;
+    });
+    spray = spray.filter(p=>p.life>0 && p.y < H+10);
+
+    drawSpray();
+
+    // readout + 3단계 안내 텍스트
+    if(level<0.05){
+      readout.innerHTML = '대기 중 — 버튼을 눌러 바람을 불어보세요.';
+      setStep(1,''); setStep(2,''); setStep(3,'');
+    } else if(waterRise<0.8){
+      readout.innerHTML = `바람을 부는 중... 굵은 빨대 속 압력이 낮아지며 물이 얇은 빨대를 <b>${Math.round(waterRise*100)}%</b> 차오르고 있습니다.`;
+      setStep(1,'active'); setStep(2,''); setStep(3,'');
+    } else if(waterFlow<0.92){
+      readout.innerHTML = `물이 굵은 빨대 속을 따라 왼쪽 끝까지 흘러가는 중입니다... (${Math.round(waterFlow*100)}%)`;
+      setStep(1,'done'); setStep(2,'active'); setStep(3,'');
+    } else {
+      readout.innerHTML = `💦 분무 중! 물이 빨대 왼쪽 끝 구멍을 통해 수평으로 뿜어져 나갑니다. (풍속 ${Math.round(level*100)}%)`;
+      setStep(1,'done'); setStep(2,'done'); setStep(3,'active');
+    }
+
+    requestAnimationFrame(step);
+  }
+  step();
+})();
+
+</script>
+</body>
+</html>
